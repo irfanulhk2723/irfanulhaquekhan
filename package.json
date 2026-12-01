@@ -1,12 +1,6 @@
 {
   "name": "irfan-portfolio-chat",
   "version": "1.0.0",
-  "description": "AI chatbot integration for Irfanul Haque Khan portfolio",
   "main": "index.html",
-  "scripts": {
-    "build": "echo 'No frontend build step required'"
-  },
-  "dependencies": {
-    "@google/genai": "latest"
-  }
+  "scripts": { "build": "echo 'No frontend build step required'" }
 }

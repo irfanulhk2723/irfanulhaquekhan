@@ -1,53 +1,34 @@
-const { GoogleGenAI } = require('@google/genai');
-
-exports.handler = async function (event, context) {
-  // 1. Enforce POST requests
+exports.handler = async function (event) {
   if (event.httpMethod !== 'POST') {
-    return {
-      statusCode: 405,
-      body: JSON.stringify({ error: 'Method Not Allowed' }),
-    };
+    return { statusCode: 405, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
-
   try {
-    // 2. Safely initialize the SDK client using your environment key
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    
-    // 3. Parse user payloads sent from the index.html chat interface
     const { systemInstruction, contents } = JSON.parse(event.body);
-
-    // 4. Clean and format conversation history for Gemini's API specs
-    const formattedContents = contents.map(msg => ({
-      role: msg.role === 'irfan' ? 'model' : 'user',
-      parts: msg.parts.map(p => ({ text: p.text }))
-    }));
-
-    // 5. Call the production Gemini model using the stable SDK format
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: formattedContents,
-      config: {
-        systemInstruction: systemInstruction,
-        temperature: 0.7,
+    const key = process.env.GEMINI_API_KEY;
+    if (!key) {
+      return { statusCode: 500, body: JSON.stringify({ error: 'GEMINI_API_KEY missing' }) };
+    }
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents,
+          generationConfig: { temperature: 0.7 }
+        })
       }
-    });
-
-    // 6. Pass the generated response safely back to the chat UI
-    return {
-      statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: response.text }),
-    };
-
-  } catch (error) {
-    console.error('Gemini Execution Error:', error);
-    return {
-      statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        error: 'Failed to communicate with AI layer',
-        details: error.message 
-      }),
-    };
+    );
+    const data = await r.json();
+    if (!r.ok) {
+      console.error('Gemini error', r.status, JSON.stringify(data));
+      return { statusCode: 502, body: JSON.stringify({ error: 'upstream', status: r.status }) };
+    }
+    const text = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+    return { statusCode: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) };
+  } catch (err) {
+    console.error(err);
+    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }
 };
